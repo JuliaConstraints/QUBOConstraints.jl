@@ -450,8 +450,10 @@ function atomic_witness(c::AtomicCompilation, source_codes::AbstractDict)
                 findfirst(==(BitVector(source_codes[c.plan.codebooks[n.data].variable])),
                     c.input_codes[i])
             else
-                row = [Int[findfirst(==(values[v]), c.plan.nodes[v].domain)
-                           for v in n.inputs] k]
+                row = vcat(
+                    Int[findfirst(==(values[v]), c.plan.nodes[v].domain)
+                        for v in n.inputs],
+                    k)
                 findfirst(==(row), n.rows)
             end
             chosen === nothing && error("missing atomic witness row")
