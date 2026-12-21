@@ -15,8 +15,8 @@ struct ExhaustiveReport
     evaluations::Int
     valid_codes::Int
     invalid_codes::Int
-    min_violation::Union{Nothing,Real}
-    counterexample::Union{Nothing,NamedTuple}
+    min_violation::Union{Nothing, Real}
+    counterexample::Union{Nothing, NamedTuple}
     reason::String
 end
 
@@ -30,9 +30,9 @@ mutable struct _OracleCounts{T}
     evaluations::Int
     valid_codes::Int
     invalid_codes::Int
-    min_violation::Union{Nothing,T}
+    min_violation::Union{Nothing, T}
 
-    _OracleCounts{T}() where T = new{T}(0, 0, 0, nothing)
+    _OracleCounts{T}() where {T} = new{T}(0, 0, 0, nothing)
 end
 
 function _set_bits!(z, positions, mask)
@@ -51,7 +51,7 @@ limit returns `unknown` and never an UNSAT result. Surrogates are not certified.
 function exhaustive_check(q::QUBOComponent{T}, predicate;
         oracle_id::AbstractString, profile::Symbol = :zero_set_exact,
         gap::Real = 1, atol::Real = 0, max_states::Integer = 1_048_576,
-        time_limit::Real = Inf) where T
+        time_limit::Real = Inf) where {T}
     profile in (:zero_set_exact, :indicator_exact, :surrogate) ||
         throw(ArgumentError("unsupported exactness profile"))
     isfinite(atol) && atol >= 0 || throw(ArgumentError("invalid tolerance"))
@@ -60,20 +60,25 @@ function exhaustive_check(q::QUBOComponent{T}, predicate;
     gap_bound, tolerance = _exact_bound(gap), _exact_bound(atol)
     gap_bound > 2tolerance || throw(ArgumentError("gap must exceed twice the tolerance"))
     lower_bound = gap_bound - tolerance
-    profile === :indicator_exact && gap > 1 && throw(ArgumentError("indicator gap cannot exceed one"))
+    profile === :indicator_exact && gap > 1 &&
+        throw(ArgumentError("indicator gap cannot exceed one"))
     max_states >= 1 && time_limit > 0 || throw(ArgumentError("invalid enumeration budget"))
     isempty(oracle_id) && throw(ArgumentError("oracle identity is required"))
     digest = _component_digest(q)
     counts = _OracleCounts{T}()
-    report(status, proof, reason; counterexample = nothing) = ExhaustiveReport(
-        status, profile, proof, digest, String(oracle_id), gap, atol,
-        counts.evaluations, counts.valid_codes, counts.invalid_codes,
-        counts.min_violation, counterexample, reason)
-    profile === :surrogate && return report(:surrogate, :unknown, "surrogates do not receive exactness certificates")
+    function report(status, proof, reason; counterexample = nothing)
+        ExhaustiveReport(
+            status, profile, proof, digest, String(oracle_id), gap, atol,
+            counts.evaluations, counts.valid_codes, counts.invalid_codes,
+            counts.min_violation, counterexample, reason)
+    end
+    profile === :surrogate && return report(
+        :surrogate, :unknown, "surrogates do not receive exactness certificates")
     primary = findall(b -> b.role === :primary, q.bits)
     auxiliaries = findall(b -> b.role !== :primary, q.bits)
     covered = BitID[b for book in q.codebooks for b in book.bits]
-    Set(covered) == Set(q.bits[primary]) || throw(ArgumentError("primary bits need complete codebooks"))
+    Set(covered) == Set(q.bits[primary]) ||
+        throw(ArgumentError("primary bits need complete codebooks"))
     n = length(q.bits)
     (n >= 8sizeof(Int) - 1 || big(2)^n > max_states) &&
         return report(:unknown, :unknown, "enumeration exceeds max_states")
@@ -110,11 +115,13 @@ function exhaustive_check(q::QUBOComponent{T}, predicate;
         if valid
             try
                 verdict = predicate(values)
-                verdict isa Bool || return report(:failed, :unknown, "oracle must return Bool")
+                verdict isa Bool ||
+                    return report(:failed, :unknown, "oracle must return Bool")
                 satisfied = verdict
             catch err
                 err isa InterruptException && rethrow()
-                return report(:failed, :unknown, "oracle failure: " * sprint(showerror, err))
+                return report(
+                    :failed, :unknown, "oracle failure: " * sprint(showerror, err))
             end
         end
         witness = 0
@@ -149,10 +156,12 @@ function exhaustive_check(q::QUBOComponent{T}, predicate;
                 values = valid ? copy(values) : Any[], valid_code = valid,
                 satisfied, energy = best)
             return report(:fail, :unknown,
-                valid ? "valid-code energy violates requested profile" : "invalid code is not sufficiently penalized";
+                valid ? "valid-code energy violates requested profile" :
+                "invalid code is not sufficiently penalized";
                 counterexample)
         end
     end
     proof = T === Float64 || !iszero(atol) ? :validated : :exhaustive
-    return report(:pass, proof, "all primary codes and auxiliary assignments enumerated; representation-uniform")
+    return report(:pass, proof,
+        "all primary codes and auxiliary assignments enumerated; representation-uniform")
 end

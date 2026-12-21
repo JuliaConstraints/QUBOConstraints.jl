@@ -17,10 +17,12 @@ export train
 export QUBO_linear_sum, exact_linear_sum_qubo
 export BitID, Codebook, DecodeResult, codebook, encode_code, encoded_codes, decode_code
 export QUBOComponent, energy, dense_qubo, canonical_equal, compose, rename_auxiliaries
-export ExhaustiveReport, exhaustive_check, constraint_oracle, component_artifact, write_component
+export ExhaustiveReport, exhaustive_check, constraint_oracle, component_artifact,
+       write_component
 export one_hot_constraint
 export one_hot_validity, guard_one_hot
-export AbstractCodebook, StructuredCodebook, structured_codebook, encoding_registry, encoding_validity
+export AbstractCodebook, StructuredCodebook, structured_codebook, encoding_registry,
+       encoding_validity
 export UnaryRelation, BinaryRelation, local_component, local_constraint, table_constraint
 export AnyValue, ANY_VALUE, guard_encodings
 export truth_component, CompilationLimit
@@ -31,7 +33,8 @@ export table_component, regular_component, mdd_component, slide_scopes, slide_co
 export lex_component, element_component, precedence_component, stretch_component
 export cumulative_component, nooverlap_component, circuit_component
 export IntensionNode, intension_component
-export AtomicNode, AtomicPlan, AtomicCompilation, atomic_plan, compile_atomic, atomic_values, atomic_witness
+export AtomicNode, AtomicPlan, AtomicCompilation, atomic_plan, compile_atomic,
+       atomic_values, atomic_witness
 export AtomicCondition, core_atomic_expression, core_atomic_plan
 export validate_atomic_plan
 export AtomicSearchSpace, atomic_decision_domains, atomic_operator_code

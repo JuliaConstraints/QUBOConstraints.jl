@@ -135,7 +135,7 @@ end
             plus[k] += h
             minus[k] -= h
             numerical = (loss(x, target, plus) - loss(x, target, minus)) / (2h)
-            @test (Q[k] - updated[k]) / η ≈ numerical atol=1e-8 rtol=1e-8
+            @test (Q[k] - updated[k]) / η≈numerical atol=1e-8 rtol=1e-8
         end
     end
 end

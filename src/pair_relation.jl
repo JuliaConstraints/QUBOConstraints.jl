@@ -31,7 +31,8 @@ function _one_hot_layout(counts, selector_sizes)
     variables = [reserve(count) for count in counts]
     selectors = [reserve(count) for count in selector_sizes]
     matrix = zeros(Int, last_bit, last_bit)
-    offset = sum(bits -> _add_linear_square!(matrix, bits, ones(Int, length(bits)), 1), variables)
+    offset = sum(
+        bits -> _add_linear_square!(matrix, bits, ones(Int, length(bits)), 1), variables)
     return (; matrix, offset, variables, selectors)
 end
 
@@ -57,8 +58,8 @@ combination of pair features then adds a positive energy. Zero energy therefore
 requires valid source bits, consistent selectors and an allowed relation.
 Overlapping scopes share the source bits.
 """
-function pair_relation_qubo(allowed, sizes, left_scope::NTuple{2,Int},
-        left_features::AbstractMatrix, right_scope::NTuple{2,Int}, right_features::AbstractMatrix)
+function pair_relation_qubo(allowed, sizes, left_scope::NTuple{2, Int},
+        left_features::AbstractMatrix, right_scope::NTuple{2, Int}, right_features::AbstractMatrix)
     features = ((; scope = left_scope, values = left_features),
         (; scope = right_scope, values = right_features))
     encoding = pair_relations_qubo(sizes, features, ((; left = 1, right = 2, allowed),))
@@ -86,7 +87,7 @@ function pair_relations_qubo(sizes, features, relations)
     all(>(0), counts) || throw(ArgumentError("source domain sizes must be positive"))
     tables = collect(features)
     for (; scope, values) in tables
-        scope isa NTuple{2,Int} && all(i -> checkbounds(Bool, counts, i), scope) ||
+        scope isa NTuple{2, Int} && all(i -> checkbounds(Bool, counts, i), scope) ||
             throw(ArgumentError("pair scope refers to an unknown variable"))
         values isa AbstractMatrix && size(values) == map(i -> counts[i], scope) ||
             throw(DimensionMismatch("feature table does not match its pair scope"))
@@ -96,7 +97,7 @@ function pair_relations_qubo(sizes, features, relations)
     layout = _one_hot_layout(counts, (length(feature.values) for feature in tables))
     (; matrix, offset, variables) = layout
     selectors = [reshape(collect(bits), size(feature.values))
-        for (bits, feature) in zip(layout.selectors, tables)]
+                 for (bits, feature) in zip(layout.selectors, tables)]
     for (feature, selector) in zip(tables, selectors)
         i, j = feature.scope
         _link_pair!(matrix, selector, variables[i], variables[j])
@@ -104,7 +105,9 @@ function pair_relations_qubo(sizes, features, relations)
     for (; left, right, allowed) in relations
         all(i -> i isa Int && checkbounds(Bool, tables, i), (left, right)) ||
             throw(ArgumentError("relation refers to an unknown pair feature"))
-        for (j, second) in enumerate(tables[right].values), (i, first) in enumerate(tables[left].values)
+        for (j, second) in enumerate(tables[right].values),
+            (i, first) in enumerate(tables[left].values)
+
             allowed(first, second)::Bool && continue
             row, column = selectors[left][i], selectors[right][j]
             matrix[row, column] += 1
@@ -150,17 +153,20 @@ function _prepare_support_tables(counts, tables)
             all(i -> i isa Int && checkbounds(Bool, counts, i), scope) ||
             throw(ArgumentError("table scope must refer to at least one known variable"))
         first_positions = [findfirst(==(i), scope) for i in scope]
-        columns = [column for column in eachindex(scope) if first_positions[column] == column]
-        retained = NTuple{length(scope),Int}[]
+        columns = [column
+                   for column in eachindex(scope) if first_positions[column] == column]
+        retained = NTuple{length(scope), Int}[]
         seen = Set{eltype(retained)}()
         for values in supports
             length(values) == length(scope) ||
                 throw(DimensionMismatch("support tuple does not match its table scope"))
-            all(((value, variable),) -> value isa Integer && 1 <= value <= counts[variable],
+            all(
+                ((value, variable),) -> value isa Integer && 1 <= value <= counts[variable],
                 zip(values, scope)) ||
                 throw(ArgumentError("support tuple contains an invalid domain position"))
             row = Tuple(Int(value) for value in values)
-            all(column -> row[column] == row[first_positions[column]], eachindex(scope)) || continue
+            all(column -> row[column] == row[first_positions[column]], eachindex(scope)) ||
+                continue
             row in seen && continue
             push!(seen, row)
             push!(retained, row)
@@ -204,7 +210,7 @@ function binary_tables_qubo(sizes, tables)
     counts = collect(Int, sizes)
     rows = collect(tables)
     for (; scope, allowed) in rows
-        scope isa NTuple{2,Int} && all(i -> checkbounds(Bool, counts, i), scope) ||
+        scope isa NTuple{2, Int} && all(i -> checkbounds(Bool, counts, i), scope) ||
             throw(ArgumentError("table scope refers to an unknown variable"))
         allowed isa AbstractMatrix{Bool} ||
             throw(ArgumentError("table mask must be a Boolean matrix"))
@@ -260,7 +266,7 @@ function forbidden_tables_qubo(sizes, tables; max_auxiliary_bits::Integer = type
         for row in conflicts
             length(row) == length(scope) ||
                 throw(DimensionMismatch("conflict pattern does not match its table scope"))
-            cells = Dict{Int,Int}()
+            cells = Dict{Int, Int}()
             consistent = true
             for (variable, value) in zip(scope, row)
                 isnothing(value) && continue
@@ -268,7 +274,8 @@ function forbidden_tables_qubo(sizes, tables; max_auxiliary_bits::Integer = type
                     throw(ArgumentError("conflict pattern contains an invalid domain position"))
                 consistent &= get!(cells, variable, Int(value)) == value
             end
-            consistent && push!(patterns, Tuple(sort!([(i, value) for (i, value) in cells])))
+            consistent &&
+                push!(patterns, Tuple(sort!([(i, value) for (i, value) in cells])))
         end
     end
     prepared = _prepare_support_tables(counts, supports)
@@ -276,7 +283,7 @@ function forbidden_tables_qubo(sizes, tables; max_auxiliary_bits::Integer = type
     prefix_budget = max_auxiliary_bits - sum(support_sizes; init = 0)
     prefix_budget >= 0 || return nothing
     prefixes = Set{Tuple}()
-    for pattern in patterns, width in 2:(length(pattern)-1)
+    for pattern in patterns, width in 2:(length(pattern) - 1)
         push!(prefixes, pattern[1:width])
         length(prefixes) <= prefix_budget || return nothing
     end
@@ -284,10 +291,11 @@ function forbidden_tables_qubo(sizes, tables; max_auxiliary_bits::Integer = type
     layout = _one_hot_layout(counts, [length(ordered); support_sizes])
     (; matrix, offset, variables, selectors) = layout
     _add_support_tables!(layout, prepared, Iterators.drop(selectors, 1))
-    prefix_bits = Dict{Tuple,Int}(zip(ordered, first(selectors)))
+    prefix_bits = Dict{Tuple, Int}(zip(ordered, first(selectors)))
     source_bit(cell) = variables[cell[1]][cell[2]]
     for prefix in ordered
-        a = length(prefix) == 2 ? source_bit(first(prefix)) : prefix_bits[prefix[1:end-1]]
+        a = length(prefix) == 2 ? source_bit(first(prefix)) :
+            prefix_bits[prefix[1:(end - 1)]]
         b, product = source_bit(last(prefix)), prefix_bits[prefix]
         _place_boolean_product!(matrix, a, b, product)
     end
@@ -298,7 +306,8 @@ function forbidden_tables_qubo(sizes, tables; max_auxiliary_bits::Integer = type
             bit = source_bit(only(pattern))
             matrix[bit, bit] += 1
         else
-            a = length(pattern) == 2 ? source_bit(first(pattern)) : prefix_bits[pattern[1:end-1]]
+            a = length(pattern) == 2 ? source_bit(first(pattern)) :
+                prefix_bits[pattern[1:(end - 1)]]
             b = source_bit(last(pattern))
             matrix[a, b] += 1
             matrix[b, a] += 1

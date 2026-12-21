@@ -97,7 +97,7 @@ end
         d = domain(0:(width - 1))
         for mask in 0:(2^(width - 1) - 1)
             bits = [(mask >> j) & 1 for j in 0:(width - 2)]
-            expected = issorted(bits; rev=true) ? sum(bits) : typemax(Int)
+            expected = issorted(bits; rev = true) ? sum(bits) : typemax(Int)
             @test debinarize(bits, d, Val(:domain_wall)) == expected
         end
     end

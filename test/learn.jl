@@ -72,7 +72,8 @@
                 binarization = config[:binarization]
             )
             domain_size = config[:encoding] === :none ? 3 : 2
-            matrix = train(config[:train], penalty, domain_size; optimizer, X_test = config[:test])
+            matrix = train(
+                config[:train], penalty, domain_size; optimizer, X_test = config[:test])
             @test all(isfinite, matrix)
             @test matrix ≈ transpose(matrix)
         end

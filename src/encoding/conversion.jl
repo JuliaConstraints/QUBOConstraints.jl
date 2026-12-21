@@ -9,7 +9,9 @@ is_valid(x, encoding::Symbol = :none) = is_valid(x, Val(encoding))
 
 is_valid(x, ::Val) = true
 
-_domain_wall_zero(d) = d isa RangeDomain && !isempty(get_domain(d)) && iszero(first(get_domain(d)))
+function _domain_wall_zero(d)
+    d isa RangeDomain && !isempty(get_domain(d)) && iszero(first(get_domain(d)))
+end
 
 function _invalid_encoding(::Type{T}) where {T}
     applicable(typemax, T) && return typemax(T)
@@ -34,7 +36,8 @@ function binarize(x::T, domain_size::Int; binarization = :one_hot) where {T <: N
     return binarize(x, domain(0:(domain_size - 1)), Val(binarization))
 end
 
-function binarize(x::Number, d::DiscreteDomain{T}; binarization = :one_hot) where {T <: Number}
+function binarize(
+        x::Number, d::DiscreteDomain{T}; binarization = :one_hot) where {T <: Number}
     return binarize(x, d, Val(binarization))
 end
 
@@ -50,23 +53,25 @@ end
     using ConstraintDomains, QUBOConstraints, Test
 
     high = big(typemax(Int)) + 1
-    wide = domain([high, high+3, high+8])
+    wide = domain([high, high + 3, high + 8])
     zero_based = domain(0:3)
     mixed = DiscreteDomain[wide, zero_based]
     for mode in (:one_hot, :domain_wall)
-        arbitrary = [high, high+8]
-        encoded = binarize(arbitrary, wide; binarization=mode)
-        @test debinarize(encoded, wide; binarization=mode) == arbitrary
-        @test eltype(debinarize(encoded, wide; binarization=mode)) === BigInt
-        ordinary = [3,0]
-        @test debinarize(binarize(ordinary, zero_based; binarization=mode), zero_based; binarization=mode) ==
-            ordinary
-        projected = debinarize(binarize(BigInt[high+3, 2], mixed; binarization=mode), mixed; binarization=mode)
-        @test projected[1] isa BigInt && projected[1] == high+3
+        arbitrary = [high, high + 8]
+        encoded = binarize(arbitrary, wide; binarization = mode)
+        @test debinarize(encoded, wide; binarization = mode) == arbitrary
+        @test eltype(debinarize(encoded, wide; binarization = mode)) === BigInt
+        ordinary = [3, 0]
+        @test debinarize(binarize(ordinary, zero_based; binarization = mode),
+            zero_based; binarization = mode) ==
+              ordinary
+        projected = debinarize(binarize(BigInt[high + 3, 2], mixed; binarization = mode),
+            mixed; binarization = mode)
+        @test projected[1] isa BigInt && projected[1] == high + 3
         @test projected[2] === 2
-        @test_throws ArgumentError debinarize([0, 0, 0], [wide]; binarization=mode)
-        @test_throws ArgumentError debinarize([0], wide; binarization=mode)
-        @test_throws ArgumentError debinarize([0], mixed; binarization=mode)
+        @test_throws ArgumentError debinarize([0, 0, 0], [wide]; binarization = mode)
+        @test_throws ArgumentError debinarize([0], wide; binarization = mode)
+        @test_throws ArgumentError debinarize([0], mixed; binarization = mode)
     end
     @test !is_valid([-1, 2], :one_hot)
     @test !is_valid([2, 0], :domain_wall)
@@ -76,7 +81,7 @@ end
     @test_throws ArgumentError debinarize([0, 0])
     @test_throws DimensionMismatch binarize([1, 2], [zero_based])
     zero_width = [domain(0:0), domain(0:0)]
-    @test debinarize(Int[], zero_width; binarization=:domain_wall) == [0, 0]
+    @test debinarize(Int[], zero_width; binarization = :domain_wall) == [0, 0]
 end
 
 """
@@ -96,13 +101,16 @@ function debinarize(x; binarization = :one_hot)
     return debinarize(x, ds; binarization)
 end
 
-Base.@constprop :aggressive function debinarize(x, domain_size::Int; binarization = :one_hot)
+Base.@constprop :aggressive function debinarize(
+        x, domain_size::Int; binarization = :one_hot)
     if x isa AbstractVector && firstindex(x) == 1 &&
-            (binarization === :one_hot || binarization === :domain_wall)
+       (binarization === :one_hot || binarization === :domain_wall)
         width = _uniform_width(domain_size, binarization)
-        width > 0 || throw(ArgumentError("Provide the complete domain list for zero-width encodings"))
+        width > 0 ||
+            throw(ArgumentError("Provide the complete domain list for zero-width encodings"))
         count, remainder = divrem(length(x), width)
-        iszero(remainder) || throw(ArgumentError("Binary vector length is not divisible by the domain width"))
+        iszero(remainder) ||
+            throw(ArgumentError("Binary vector length is not divisible by the domain width"))
         return _decode_uniform!(Vector{Int}(undef, count), x, width, binarization)
     end
     return debinarize(x, domain(0:(domain_size - 1)); binarization)
@@ -115,9 +123,11 @@ end
 
 function debinarize(x, d::D; binarization = :one_hot) where {D <: DiscreteDomain}
     width = length(d) - (binarization === :domain_wall && _domain_wall_zero(d))
-    width > 0 || throw(ArgumentError("Provide the complete domain list for zero-width encodings"))
+    width > 0 ||
+        throw(ArgumentError("Provide the complete domain list for zero-width encodings"))
     count, remainder = divrem(length(x), width)
-    iszero(remainder) || throw(ArgumentError("Binary vector length is not divisible by the domain width"))
+    iszero(remainder) ||
+        throw(ArgumentError("Binary vector length is not divisible by the domain width"))
     if binarization === :one_hot
         return _decode_uniform(x, d, width, count, Val(:one_hot))
     elseif binarization === :domain_wall
@@ -128,8 +138,10 @@ end
 
 function debinarize(x, domains::Vector{D}; binarization = :one_hot
 ) where {D <: DiscreteDomain}
-    size = sum(d -> length(d) - (binarization === :domain_wall && _domain_wall_zero(d)), domains; init=0)
-    length(x) == size || throw(ArgumentError("Binary vector length does not match the domain list"))
+    size = sum(d -> length(d) - (binarization === :domain_wall && _domain_wall_zero(d)),
+        domains; init = 0)
+    length(x) == size ||
+        throw(ArgumentError("Binary vector length does not match the domain list"))
     return debinarize(x, domains, Val(binarization))
 end
 
@@ -145,14 +157,14 @@ end
 @testitem "Uniform encoding matches scalar encoders" begin
     for mode in (:one_hot, :domain_wall), width in (1, 2, 5, 16)
         x = repeat(collect(0:(width - 1)), 4)
-        expected = reduce(vcat, [binarize(i, width; binarization=mode) for i in x])
-        bits = binarize(x, width; binarization=mode)
+        expected = reduce(vcat, [binarize(i, width; binarization = mode) for i in x])
+        bits = binarize(x, width; binarization = mode)
         @test bits == expected
-        @test bits !== binarize(x, width; binarization=mode)
-        isempty(bits) || @test debinarize(bits, width; binarization=mode) == x
-        @test_throws AssertionError binarize([-1], width; binarization=mode)
-        @test_throws AssertionError binarize([width], width; binarization=mode)
-        @test_throws AssertionError binarize([0.5], width; binarization=mode)
+        @test bits !== binarize(x, width; binarization = mode)
+        isempty(bits) || @test debinarize(bits, width; binarization = mode) == x
+        @test_throws AssertionError binarize([-1], width; binarization = mode)
+        @test_throws AssertionError binarize([width], width; binarization = mode)
+        @test_throws AssertionError binarize([0.5], width; binarization = mode)
     end
 end
 
@@ -167,7 +179,8 @@ function _check_buffers(values, bits, width)
     Base.require_one_based_indexing(values, bits)
     length(bits) == Base.checked_mul(length(values), width) ||
         throw(DimensionMismatch("Wrong bit count for the provided values and domain"))
-    Base.mightalias(values, bits) && throw(ArgumentError("Input and output must not overlap"))
+    Base.mightalias(values, bits) &&
+        throw(ArgumentError("Input and output must not overlap"))
 end
 
 """
@@ -177,8 +190,8 @@ Fill and return a caller-owned Int or Bool vector for a uniform domain 0:d-1.
 Allow d bits per input for one-hot or d-1 for domain-wall encoding. Use
 one-based, non-overlapping vectors. Invalid values can leave partial output.
 """
-function binarize!(bits::AbstractVector{<:Union{Bool,Int}}, x::AbstractVector{<:Number},
-        d::Int=length(x); binarization=:one_hot)
+function binarize!(bits::AbstractVector{<:Union{Bool, Int}}, x::AbstractVector{<:Number},
+        d::Int = length(x); binarization = :one_hot)
     width = _uniform_width(d, binarization)
     _check_buffers(x, bits, width)
     return _encode_uniform!(bits, x, d, width, binarization)
@@ -210,7 +223,7 @@ blocks produce typemax(Int). For a zero-width domain wall the length of
 values supplies the number of variables. Vectors must be one-based and disjoint.
 """
 function debinarize!(values::AbstractVector{Int}, bits::AbstractVector, d::Int;
-        binarization=:one_hot)
+        binarization = :one_hot)
     width = _uniform_width(d, binarization)
     _check_buffers(values, bits, width)
     return _decode_uniform!(values, bits, width, binarization)

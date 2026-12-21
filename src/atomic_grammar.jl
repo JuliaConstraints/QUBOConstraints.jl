@@ -35,7 +35,8 @@ end
 
 function _atomic_qubo_candidate(layout, domains, weights, target, program)
     matrix = copy(layout.matrix)
-    coefficients = [weight * value for (weight, values) in zip(weights, domains) for value in values]
+    coefficients = [weight * value for (weight, values) in zip(weights, domains)
+                    for value in values]
     offset = _place_square!(matrix, layout.offset, coefficients, target)
     return (; matrix, offset, layout.variables, program)
 end
@@ -43,7 +44,8 @@ end
 function _atomic_domains(domains)
     values = map(collect(domains)) do domain
         entries = collect(domain)
-        entries isa AbstractVector && !isempty(entries) && all(v -> v isa Integer, entries) ||
+        entries isa AbstractVector && !isempty(entries) &&
+            all(v -> v isa Integer, entries) ||
             throw(ArgumentError("provide a nonempty collection of integer domain values"))
         allunique(entries) || throw(ArgumentError("domain values must be distinct"))
         return collect(BigInt, entries)
@@ -91,29 +93,33 @@ function atomic_qubo_candidates(domains, operands::Tuple = (); family::Symbol = 
     family in (:affine, :pair, :all) || throw(ArgumentError("unknown atomic QUBO family"))
     values = _atomic_domains(domains)
 
-    weights, targets = family === :pair ? ((), ()) : _atomic_affine_options(length(values), operands)
+    weights, targets = family === :pair ? ((), ()) :
+                       _atomic_affine_options(length(values), operands)
     shifts = family === :affine ? () : _atomic_pair_shifts(length(values), operands)
     # Each shift is tried with two scopes, two coordinates, and up to eight
     # relation/orientation combinations.
     pair_count = sum(shift -> isnothing(first(shift).operand_slot) ? big(24) : big(32),
         shifts; init = big(0))
     count = big(length(weights)) * length(targets) + pair_count
-    count <= max_candidates || throw(ArgumentError("atomic QUBO grammar exceeds its candidate budget"))
+    count <= max_candidates ||
+        throw(ArgumentError("atomic QUBO grammar exceeds its candidate budget"))
 
     layout = _atomic_layout(values)
     family === :pair && return _atomic_pair_candidates(layout, values, shifts)
     affine = _atomic_affine_candidates(layout, values, weights, targets)
-    return family === :affine ? affine : vcat(affine, _atomic_pair_candidates(layout, values, shifts))
+    return family === :affine ? affine :
+           vcat(affine, _atomic_pair_candidates(layout, values, shifts))
 end
 
 function _atomic_aligned_operand(operand, arity)
-    return operand isa Union{AbstractVector,Tuple} && length(operand) == arity &&
-        all(v -> v isa Integer, operand)
+    return operand isa Union{AbstractVector, Tuple} && length(operand) == arity &&
+           all(v -> v isa Integer, operand)
 end
 
 function _atomic_affine_options(arity, operands)
-    weight_options = Tuple{Union{Int,Nothing},Vector{BigInt}}[(nothing, ones(BigInt, arity))]
-    target_options = Tuple{Union{Int,Nothing},BigInt}[(nothing, big(0))]
+    weight_options = Tuple{Union{Int, Nothing}, Vector{BigInt}}[(
+        nothing, ones(BigInt, arity))]
+    target_options = Tuple{Union{Int, Nothing}, BigInt}[(nothing, big(0))]
     for (slot, operand) in enumerate(operands)
         if operand isa Integer
             coefficient = BigInt(operand)
@@ -127,12 +133,14 @@ function _atomic_affine_options(arity, operands)
 end
 
 function _atomic_affine_candidates(layout, values, weight_options, target_options)
-    return [_atomic_qubo_candidate(layout, values, weights, target, (; weight_slot, target_slot))
-        for (weight_slot, weights) in weight_options for (target_slot, target) in target_options]
+    return [_atomic_qubo_candidate(
+                layout, values, weights, target, (; weight_slot, target_slot))
+            for (weight_slot, weights) in weight_options
+            for (target_slot, target) in target_options]
 end
 
 function _atomic_pair_shifts(arity, operands)
-    shifts = Tuple{NamedTuple,Union{BigInt,Vector{BigInt}}}[
+    shifts = Tuple{NamedTuple, Union{BigInt, Vector{BigInt}}}[
         ((; operand_slot = nothing), big(0))]
     for (slot, operand) in enumerate(operands)
         if operand isa Integer
@@ -149,13 +157,13 @@ end
 
 function _atomic_pair_candidates(layout, values, shifts)
     return [_atomic_pair_candidate(layout, values, shift,
-            (; placement = :pair, scope, orientation, coordinate, relation, slot...))
-        for (slot, shift) in shifts
-        for scope in (:adjacent, :all)
-        for coordinate in (:value, :position)
-        for relation in (:eq, :ne, :lt, :le)
-        for orientation in (isnothing(slot.operand_slot) && relation in (:eq, :ne) ?
-            (:forward,) : (:forward, :reverse))]
+                (; placement = :pair, scope, orientation, coordinate, relation, slot...))
+            for (slot, shift) in shifts
+            for scope in (:adjacent, :all)
+            for coordinate in (:value, :position)
+            for relation in (:eq, :ne, :lt, :le)
+            for orientation in (isnothing(slot.operand_slot) && relation in (:eq, :ne) ?
+                                (:forward,) : (:forward, :reverse))]
 end
 
 _atomic_relation(::Val{:eq}) = (==)
@@ -182,12 +190,13 @@ function _atomic_pair_candidate(layout, values, shift, program)
         domain .+ _atomic_pair_offset(shift, variable)
     end
     left_values, right_values = get(program, :operand_side, :right) === :left ?
-        (shifted, coordinates) : (coordinates, shifted)
+                                (shifted, coordinates) : (coordinates, shifted)
     arity = length(values)
     for first in 1:(arity - 1), second in _atomic_partners(Val(program.scope), first, arity)
         left, right = _atomic_orient(Val(program.orientation), first, second)
         for (left_bit, a) in zip(layout.variables[left], left_values[left]),
-                (right_bit, b) in zip(layout.variables[right], right_values[right])
+            (right_bit, b) in zip(layout.variables[right], right_values[right])
+
             relation(a, b) || _place_pair!(matrix, left_bit, right_bit, 1)
         end
     end
@@ -200,12 +209,14 @@ end
 Apply a program returned by [`atomic_qubo_candidates`](@ref) to new ordered
 domains and operands. The operand slots and program choices are reused.
 """
-function materialize_atomic_qubo(program::NamedTuple{(:weight_slot, :target_slot)}, domains,
+function materialize_atomic_qubo(
+        program::NamedTuple{(:weight_slot, :target_slot)}, domains,
         operands::Tuple = ())
     values = _atomic_domains(domains)
     (; weight_slot, target_slot) = program
     weight = isnothing(weight_slot) ? 1 : operands[weight_slot]
-    weights = weight isa Integer ? fill(BigInt(weight), length(values)) : collect(BigInt, weight)
+    weights = weight isa Integer ? fill(BigInt(weight), length(values)) :
+              collect(BigInt, weight)
     length(weights) == length(values) ||
         throw(DimensionMismatch("weight operand does not match the source arity"))
     target = isnothing(target_slot) ? big(0) : BigInt(operands[target_slot])
@@ -213,7 +224,8 @@ function materialize_atomic_qubo(program::NamedTuple{(:weight_slot, :target_slot
 end
 
 function materialize_atomic_qubo(
-        program::NamedTuple{(:placement, :scope, :orientation, :coordinate, :relation, :operand_slot)},
+        program::NamedTuple{(
+            :placement, :scope, :orientation, :coordinate, :relation, :operand_slot)},
         domains, operands::Tuple = ())
     program.placement === :pair || throw(ArgumentError("unknown coefficient placement"))
     values = _atomic_domains(domains)
@@ -222,14 +234,18 @@ function materialize_atomic_qubo(
     return _atomic_pair_candidate(_atomic_layout(values), values, shift, program)
 end
 
-function materialize_atomic_qubo(program::NamedTuple{
-        (:placement, :scope, :orientation, :coordinate, :relation, :operand_slot, :operand_side)},
+function materialize_atomic_qubo(
+        program::NamedTuple{
+            (:placement, :scope, :orientation, :coordinate,
+            :relation, :operand_slot, :operand_side)},
         domains, operands::Tuple = ())
     program.placement === :pair || throw(ArgumentError("unknown coefficient placement"))
-    program.operand_side in (:left, :right) || throw(ArgumentError("unknown pair operand side"))
+    program.operand_side in (:left, :right) ||
+        throw(ArgumentError("unknown pair operand side"))
     values = _atomic_domains(domains)
     operand = operands[program.operand_slot]
     _atomic_aligned_operand(operand, length(values)) ||
         throw(ArgumentError("provide one integer pair offset per source variable"))
-    return _atomic_pair_candidate(_atomic_layout(values), values, collect(BigInt, operand), program)
+    return _atomic_pair_candidate(
+        _atomic_layout(values), values, collect(BigInt, operand), program)
 end

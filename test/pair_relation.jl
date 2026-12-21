@@ -5,8 +5,8 @@
     distances = [abs(a - b) for a in 0:1, b in 0:1]
     encoding = pair_relation_qubo(!=, (2, 2, 2), (1, 2), distances, (2, 3), distances)
     bits = zeros(Int, size(encoding.matrix, 1))
-    decoded = Set{NTuple{3,Int}}()
-    for mask in 0:(1 << length(bits))-1
+    decoded = Set{NTuple{3, Int}}()
+    for mask in 0:((1 << length(bits)) - 1)
         for i in eachindex(bits)
             bits[i] = (mask >> (i - 1)) & 1
         end
@@ -14,7 +14,8 @@
         @test energy >= 0
         iszero(energy) || continue
         @test all(group -> sum(@view bits[group]) == 1, encoding.variables)
-        values = Tuple(findfirst(isone, @view(bits[group])) - 1 for group in encoding.variables)
+        values = Tuple(findfirst(isone, @view(bits[group])) - 1
+        for group in encoding.variables)
         a, b, c = values
         @test abs(a - b) != abs(b - c)
         @test bits[encoding.left[a + 1, b + 1]] == bits[encoding.right[b + 1, c + 1]] == 1
@@ -23,9 +24,12 @@
     end
     @test length(decoded) == 4
     @test decoded == Set((a, b, c) for a in 0:1 for b in 0:1 for c in 0:1 if a != c)
-    @test_throws ArgumentError pair_relation_qubo(!=, (2, 0), (1, 1), distances, (1, 1), distances)
-    @test_throws ArgumentError pair_relation_qubo(!=, (2, 2), (1, 3), distances, (1, 1), distances)
-    @test_throws DimensionMismatch pair_relation_qubo(!=, (2, 3), (1, 2), distances, (1, 1), distances)
+    @test_throws ArgumentError pair_relation_qubo(
+        !=, (2, 0), (1, 1), distances, (1, 1), distances)
+    @test_throws ArgumentError pair_relation_qubo(
+        !=, (2, 2), (1, 3), distances, (1, 1), distances)
+    @test_throws DimensionMismatch pair_relation_qubo(
+        !=, (2, 3), (1, 2), distances, (1, 1), distances)
 end
 
 @testitem "Composed pair relations reuse selectors and preserve the bounded Golomb optimum" begin
@@ -64,7 +68,7 @@ end
         @test [first.left, first.right] == single.selectors
         valid = lift(encoding, features, (1, 1, 2))
         bits = similar(valid)
-        for mask in 0:(1 << length(bits))-1
+        for mask in 0:((1 << length(bits)) - 1)
             for i in eachindex(bits)
                 bits[i] = (mask >> (i - 1)) & 1
             end
@@ -76,12 +80,14 @@ end
 
     @testset "Four marks in 0..6 with a fixed origin" begin
         domains = (0:0, 0:6, 0:6, 0:6)
-        pairs = [(i, j) for i in 1:4 for j in i+1:4]
-        features = [(; scope = (i, j), values = [b - a for a in domains[i], b in domains[j]])
-            for (i, j) in pairs]
+        pairs = [(i, j) for i in 1:4 for j in (i + 1):4]
+        features = [(; scope = (i, j),
+                        values = [b - a for a in domains[i], b in domains[j]])
+                    for (i, j) in pairs]
         positive_distinct(a, b) = a > 0 && b > 0 && a != b
         relations = [(; left, right, allowed = positive_distinct)
-            for left in eachindex(features) for right in left+1:length(features)]
+                     for left in eachindex(features)
+                     for right in (left + 1):length(features)]
         encoding = pair_relations_qubo(map(length, domains), features, relations)
         @test length(encoding.selectors) == 6
         @test sum(length, encoding.selectors) == 168
@@ -93,7 +99,7 @@ end
             objective_matrix[bit, bit] += domains[end][position]
         end
         objective_offset = 7 * encoding.offset
-        solutions = NTuple{4,Int}[]
+        solutions = NTuple{4, Int}[]
         scores = Int[]
         for marks in Iterators.product(domains...)
             positions = map((value, domain) -> value - first(domain) + 1, marks, domains)

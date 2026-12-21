@@ -29,16 +29,17 @@ variable-major then value-major. Prefer `one_hot_constraint(:linear_sum, domains
 for explicit domains, offset, metadata and certification.
 """
 function exact_linear_sum_qubo(n::Integer, σ::Integer)
-    1<=n<=isqrt(typemax(Int)) || throw(ArgumentError("invalid dense variable count"))
+    1 <= n <= isqrt(typemax(Int)) || throw(ArgumentError("invalid dense variable count"))
     width = Int(n)
     N = width^2
-    Q = fill(big(0),N,N)
-    weights = BigInt[mod(i-1,width) for i in 1:N]
+    Q = fill(big(0), N, N)
+    weights = BigInt[mod(i - 1, width) for i in 1:N]
     target = big(σ)
     for j in 1:N
-        Q[j,j] = weights[j]^2 - 2target*weights[j] - 1
-        for i in 1:j-1
-            Q[i,j] = 2weights[i]*weights[j] + (div(i-1,width)==div(j-1,width) ? 2 : 0)
+        Q[j, j] = weights[j]^2 - 2target * weights[j] - 1
+        for i in 1:(j - 1)
+            Q[i, j] = 2weights[i] * weights[j] +
+                      (div(i - 1, width) == div(j - 1, width) ? 2 : 0)
         end
     end
     return Q
