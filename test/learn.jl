@@ -4,6 +4,8 @@
 
     B₉ = [rand(Bool, 9) for _ in 1:10]
     B₉_test = [rand(Bool, 9) for _ in 1:2000]
+    B₆ = [rand(Bool, 6) for _ in 1:10]
+    B₆_test = [rand(Bool, 6) for _ in 1:2000]
 
     training_configs = [
         Dict(
@@ -29,8 +31,8 @@
         ),
         Dict(
             :info => "Domain Wall pre-encoded on ⟦0,2⟧³",
-            :train => B₉,
-            :test => B₉_test,
+            :train => B₆,
+            :test => B₆_test,
             :encoding => :domain_wall,
             :binarization => :none
         ),
@@ -69,7 +71,10 @@
             optimizer = GradientDescentOptimizer(;
                 binarization = config[:binarization]
             )
-            train(config[:train], penalty; optimizer, X_test = config[:test])
+            domain_size = config[:encoding] === :none ? 3 : 2
+            matrix = train(config[:train], penalty, domain_size; optimizer, X_test = config[:test])
+            @test all(isfinite, matrix)
+            @test matrix ≈ transpose(matrix)
         end
     end
 end
