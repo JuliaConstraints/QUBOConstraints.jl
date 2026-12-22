@@ -6,7 +6,7 @@ _aall(x) = _afold(:and, collect(x), 1)
 _aany(x) = _afold(:or, collect(x), 0)
 _asum(x) = _afold(:add, collect(x), 0)
 _amember(x, values) = _aany(_ax(:eq, x, v) for v in values)
-_acount(xs, values) = _asum(_amember(x, values) for x in xs)
+_count_members(xs, values) = _asum(_amember(x, values) for x in xs)
 
 """A condition whose scalar operand may itself be a variable/expression.
 
@@ -196,7 +196,7 @@ function core_atomic_expression(family::Symbol, xs; kwargs...)
         length(coeff) == length(xs) || throw(DimensionMismatch("sum coefficients"))
         _acond(_asum(_ax(:mul, c, x) for (c, x) in zip(coeff, xs)), required(:condition))
     elseif family === :count
-        _acond(_acount(xs, required(:values)), required(:condition))
+        _acond(_count_members(xs, required(:values)), required(:condition))
     elseif family === :nValues
         except = take(:except, [])
         # Count first occurrences, not all values of an enumerated Cartesian product.
@@ -212,7 +212,7 @@ function core_atomic_expression(family::Symbol, xs; kwargs...)
             :distinct_values, all(x -> x isa Symbol, [xs; collect(vals); collect(occurs)]))
         distinct isa Bool || throw(ArgumentError("distinct_values must be Boolean"))
         length(vals) == length(occurs) || throw(DimensionMismatch("cardinality rows"))
-        rules = Any[_acond(_acount(xs, [v]),
+        rules = Any[_acond(_count_members(xs, [v]),
                         o isa AbstractRange ? AtomicCondition(:in, o) :
                         AtomicCondition(:eq, o)) for (v, o) in zip(vals, occurs)]
         closed && append!(rules, [_amember(x, vals) for x in xs])
