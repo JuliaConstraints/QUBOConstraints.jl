@@ -2,27 +2,6 @@
     import Aqua
     import QUBOConstraints
 
-    # TODO: Fix the broken tests and remove the `broken = true` flag
-    Aqua.test_all(
-        QUBOConstraints;
-        ambiguities = (broken = true,),
-        deps_compat = false,
-        piracies = (broken = false,)
-    )
-
-    @testset "Ambiguities: QUBOConstraints" begin
-        # Aqua.test_ambiguities(QUBOConstraints;)
-    end
-
-    @testset "Piracies: QUBOConstraints" begin
-        Aqua.test_piracies(QUBOConstraints;)
-    end
-
-    @testset "Dependencies compatibility (no extras)" begin
-        Aqua.test_deps_compat(
-            QUBOConstraints;
-            check_extras = false,
-            ignore = [:LinearAlgebra]
-        )
-    end
+    # Cold Julia 1.10 workers can spend over 30 seconds finalizing the cache.
+    Aqua.test_all(QUBOConstraints; persistent_tasks = (tmax = 180,))
 end
