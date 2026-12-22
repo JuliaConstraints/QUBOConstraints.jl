@@ -71,7 +71,6 @@ function preliminaries(X, _)
 end
 
 function train!(Q, X, penalty, η, precision, X_test, oversampling, binarization, domains)
-    θ = params(Q)
     try
         penalty(first(X))
     catch e
@@ -83,8 +82,8 @@ function train!(Q, X, penalty, η, precision, X_test, oversampling, binarization
         end
     end
     for x in (oversampling ? oversample(X, penalty) : X)
-        grads = gradient(() -> loss(x, penalty(x), Q), θ)
-        Q .-= η * grads[Q]
+        target = penalty(x)
+        gradient_step!(Q, x, target, η)
     end
 
     Q[:, :] = round.(precision * Q)
@@ -116,4 +115,27 @@ function train(
         X_test = X
 )
     return train(X, penalty, to_domains(X, dom_stuff); optimizer, X_test)
+end
+
+function gradient_step!(Q, x, target, η)
+    residual = predict(x, Q) - target
+    for j in axes(Q, 2), i in axes(Q, 1)
+        Q[i, j] -= η * (2 * residual * x[i] * x[j])
+    end
+    return Q
+end
+
+@testset "Squared QUBO loss gradient by central differences" begin
+    Q = [0.1 0.2 0.3; 0.4 0.5 0.6; 0.7 0.8 0.9]
+    h, η = 1e-5, 0.05
+    for x in (Bool[1, 0, 1], [1.5, -0.5, 2.0]), target in (0.75, 10.0, predict(x, Q))
+        updated = gradient_step!(copy(Q), x, target, η)
+        for k in CartesianIndices(Q)
+            plus, minus = copy(Q), copy(Q)
+            plus[k] += h
+            minus[k] -= h
+            numerical = (loss(x, target, plus) - loss(x, target, minus)) / (2h)
+            @test (Q[k] - updated[k]) / η≈numerical atol=1e-8 rtol=1e-8
+        end
+    end
 end

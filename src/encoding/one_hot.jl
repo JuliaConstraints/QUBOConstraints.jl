@@ -1,4 +1,12 @@
-is_valid(x, ::Val{:one_hot}) = sum(x) == 1
+function is_valid(x, ::Val{:one_hot})
+    selected = false
+    for bit in x
+        iszero(bit) && continue
+        isone(bit) && !selected || return false
+        selected = true
+    end
+    return selected
+end
 
 function binarize(x, d::D, ::Val{:one_hot}) where {T <: Number, D <: DiscreteDomain{T}}
     y = zeros(T, length(d))
@@ -15,16 +23,14 @@ function binarize(x, d::D, ::Val{:one_hot}) where {T <: Number, D <: DiscreteDom
 end
 
 function debinarize(x, d::D, ::Val{:one_hot}) where {T <: Number, D <: DiscreteDomain{T}}
-    valid = false
-    val = typemax(T)
-    for (b, v) in Iterators.zip(x, get_domain(d))
-        if b == 1
-            valid && break
-            valid = true
-            val = v
-        end
+    length(x) == length(d) || return _invalid_encoding(T)
+    selected = nothing
+    for (bit, value) in zip(x, get_domain(d))
+        iszero(bit) && continue
+        isone(bit) && isnothing(selected) || return _invalid_encoding(T)
+        selected = value
     end
-    return val
+    return isnothing(selected) ? _invalid_encoding(T) : selected
 end
 
 function debinarize(x, domains, ::Val{:one_hot})
